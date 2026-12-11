@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Orbitalis — a real-time gravitational N-body observatory in the browser. Barnes-Hut quadtree, symplectic integrators, galaxy collisions and live energy diagnostics."
+    />
+    <meta name="theme-color" content="#04060d" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Orbitalis · Gravitational N-Body Observatory</title>
+  </head>
+  <body>
+    <canvas id="space" aria-label="Simulation view"></canvas>
+
+    <header class="topbar glass">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <defs>
+            <radialGradient id="lg" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#fff6d8" />
+              <stop offset="0.45" stop-color="#ffc35a" />
+              <stop offset="1" stop-color="#ff6a3d" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="16" cy="16" r="7" fill="url(#lg)" />
+          <ellipse
+            cx="16"
+            cy="16"
+            rx="14"
+            ry="5.5"
+            fill="none"
+            stroke="#7fd4ff"
+            stroke-width="1.2"
+            transform="rotate(-24 16 16)"
+          />
+          <circle cx="28.3" cy="10.6" r="1.8" fill="#9fe3ff" />
+        </svg>
+        <div>
+          <div class="brand-name">ORBITALIS</div>
+          <div class="brand-sub" data-i18n="tagline">Gravitational N-Body Observatory</div>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="play" class="btn primary" title="Play / pause (Space)"><span id="play-icon">❚❚</span></button>
+        <button id="step" class="btn" title="Single step (.)" data-i18n="step">Step</button>
+        <button id="reset" class="btn" title="Restart scenario (R)" data-i18n="reset">Reset</button>
+        <label class="speed">
+          <span data-i18n="speed">Speed</span>
+          <input id="speed" type="range" min="0" max="6" step="1" value="2" />
+          <output id="speed-val">×2</output>
+        </label>
+      </div>
+      <div class="top-actions">
+        <button id="lang" class="btn ghost" title="Language">中文</button>
+        <button id="help" class="btn ghost" title="Help (?)">?</button>
+        <button id="panel-toggle" class="btn ghost" title="Toggle controls">☰</button>
+      </div>
+    </header>
+
+    <aside id="panel" class="panel glass">
+      <section>
+        <h2 data-i18n="scenarios">Scenarios</h2>
+        <div id="presets" class="presets"></div>
+        <div class="row">
+          <label class="field"
+            ><span data-i18n="bodies">Bodies</span><input id="count" type="number" min="10" max="12000" step="100"
+          /></label>
+          <label class="field"
+            ><span data-i18n="seed">Seed</span><input id="seed" type="number" min="0" step="1"
+          /></label>
+          <button id="regen" class="btn small" data-i18n="regenerate">Regenerate</button>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="physics">Physics engine</h2>
+        <label class="field"
+          ><span data-i18n="solver">Force solver</span>
+          <select id="solver">
+            <option value="barnes-hut">Barnes–Hut · O(n log n)</option>
+            <option value="direct">Direct · O(n²)</option>
+          </select></label
+        >
+        <label class="field"
+          ><span data-i18n="integrator">Integrator</span>
+          <select id="integrator">
+            <option value="leapfrog">Leapfrog (symplectic)</option>
+            <option value="rk4">Runge–Kutta 4</option>
+            <option value="euler">Semi-implicit Euler</option>
+          </select></label
+        >
+        <label class="slider"
+          ><span>θ <em data-i18n="theta">opening angle</em></span
+          ><input id="theta" type="range" min="0" max="1.2" step="0.05" /><output id="theta-val"></output
+        ></label>
+        <label class="slider"
+          ><span>Δt <em data-i18n="timestep">time step</em></span
+          ><input id="dt" type="range" min="-4" max="-0.5" step="0.05" /><output id="dt-val"></output
+        ></label>
+        <label class="slider"
+          ><span>ε <em data-i18n="softening">softening</em></span
+          ><input id="softening" type="range" min="0" max="3" step="0.01" /><output id="softening-val"></output
+        ></label>
+        <label class="slider"
+          ><span>G <em data-i18n="gravity">gravity</em></span
+          ><input id="G" type="range" min="0" max="4" step="0.05" /><output id="G-val"></output
+        ></label>
+      </section>
+
+      <section>
+        <h2 data-i18n="visuals">Visuals</h2>
+        <div class="toggles">
+          <label><input id="t-trails" type="checkbox" checked /> <span data-i18n="trails">Trails</span></label>
+          <label><input id="t-glow" type="checkbox" checked /> <span data-i18n="glow">Glow</span></label>
+          <label><input id="t-tree" type="checkbox" /> <span data-i18n="tree">Quadtree</span></label>
+          <label><input id="t-vectors" type="checkbox" /> <span data-i18n="vectors">Velocity vectors</span></label>
+          <label
+            ><input id="t-follow" type="checkbox" />
+            <span data-i18n="follow">Follow selection / centre of mass</span></label
+          >
+        </div>
+        <label class="slider"
+          ><span data-i18n="trailLength">Trail length</span
+          ><input id="trail-length" type="range" min="0.05" max="1" step="0.05" value="0.8" /><output
+            id="trail-length-val"
+          ></output
+        ></label>
+      </section>
+
+      <section>
+        <h2 data-i18n="tools">Tools</h2>
+        <div class="row">
+          <label class="field"
+            ><span data-i18n="brushMass">New body mass</span>
+            <select id="brush-mass">
+              <option value="0.5">0.5 · particle</option>
+              <option value="10">10 · planet</option>
+              <option value="80" selected>80 · star</option>
+              <option value="600">600 · heavy star</option>
+              <option value="4000">4000 · black hole</option>
+            </select></label
+          >
+        </div>
+        <p class="hint" data-i18n="launchHint">
+          Click and drag on empty space to launch a new body. Click a body to inspect it.
+        </p>
+        <div class="row">
+          <button id="export" class="btn small" data-i18n="export">Export JSON</button>
+          <button id="import" class="btn small" data-i18n="import">Import JSON</button>
+          <button id="share" class="btn small" data-i18n="share">Copy link</button>
+          <button id="snapshot" class="btn small" data-i18n="snapshot">Save PNG</button>
+          <input id="file" type="file" accept="application/json,.json" hidden />
+        </div>
+      </section>
+    </aside>
+
+    <section class="hud glass" id="hud">
+      <div class="hud-title"><span class="dot"></span><span data-i18n="telemetry">Live telemetry</span></div>
+      <dl class="stats">
+        <div>
+          <dt data-i18n="statBodies">Bodies</dt>
+          <dd id="s-bodies">–</dd>
+        </div>
+        <div>
+          <dt data-i18n="statTime">Sim time</dt>
+          <dd id="s-time">–</dd>
+        </div>
+        <div>
+          <dt data-i18n="statFps">FPS</dt>
+          <dd id="s-fps">–</dd>
+        </div>
+        <div>
+          <dt data-i18n="statStep">ms / step</dt>
+          <dd id="s-step">–</dd>
+        </div>
+        <div>
+          <dt data-i18n="statEnergy">Total energy</dt>
+          <dd id="s-energy">–</dd>
+        </div>
+        <div>
+          <dt data-i18n="statDrift">Energy drift</dt>
+          <dd id="s-drift">–</dd>
+        </div>
+      </dl>
+      <canvas id="chart" width="260" height="70" aria-label="Energy history"></canvas>
+      <div class="legend">
+        <span><i style="background: #7fd4ff"></i><span data-i18n="kinetic">kinetic</span></span>
+        <span><i style="background: #ff8f6b"></i><span data-i18n="potential">potential</span></span>
+        <span><i style="background: #ffe08a"></i><span data-i18n="total">total</span></span>
+      </div>
+    </section>
+
+    <section class="inspector glass" id="inspector" hidden>
+      <div class="hud-title">
+        <span data-i18n="selected">Selected body</span> <button id="deselect" class="x">×</button>
+      </div>
+      <dl class="stats" id="insp-stats"></dl>
+      <button id="delete-body" class="btn small danger" data-i18n="deleteBody">Remove body</button>
+    </section>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <dialog id="help-dialog" class="glass">
+      <h2>Orbitalis</h2>
+      <p data-i18n="helpIntro">
+        A real-time 2D gravity simulator. Every body attracts every other body; the Barnes–Hut quadtree approximates
+        distant groups by their centre of mass so thousands of bodies can be simulated in the browser.
+      </p>
+      <table class="keys">
+        <tr>
+          <td><kbd>Space</kbd></td>
+          <td data-i18n="kPlay">Play / pause</td>
+        </tr>
+        <tr>
+          <td><kbd>.</kbd></td>
+          <td data-i18n="kStep">Advance one step</td>
+        </tr>
+        <tr>
+          <td><kbd>R</kbd></td>
+          <td data-i18n="kReset">Restart the scenario</td>
+        </tr>
+        <tr>
+          <td><kbd>T</kbd></td>
+          <td data-i18n="kTrails">Toggle trails</td>
+        </tr>
+        <tr>
+          <td><kbd>Q</kbd></td>
+          <td data-i18n="kTree">Toggle quadtree overlay</td>
+        </tr>
+        <tr>
+          <td><kbd>F</kbd></td>
+          <td data-i18n="kFit">Fit view</td>
+        </tr>
+        <tr>
+          <td><kbd>Del</kbd></td>
+          <td data-i18n="kDelete">Remove selected body</td>
+        </tr>
+        <tr>
+          <td data-i18n="kMouse">Drag</td>
+          <td data-i18n="kPan">Drag empty space: pan · Wheel: zoom · Drag from a point: launch a body</td>
+        </tr>
+      </table>
+      <form method="dialog"><button class="btn primary" data-i18n="close">Close</button></form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
